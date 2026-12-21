@@ -1,0 +1,111 @@
+---
+import type { ProjectVersion } from '../lib/github';
+
+interface Props {
+  projects: ProjectVersion[];
+}
+
+const { projects } = Astro.props;
+const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+---
+
+<section class="projects" aria-labelledby="projects-title">
+  <h2 id="projects-title">Projects</h2>
+  <ul>
+    {
+      projects.map((project) => (
+        <li>
+          <a class="name" href={project.repoUrl} target="_blank" rel="noopener noreferrer">
+            {project.name}
+          </a>
+          <a class="version" href={project.versionUrl} target="_blank" rel="noopener noreferrer">
+            <time datetime={project.updatedAt}>{dateFormat.format(new Date(project.updatedAt))}</time>
+            <span class="sr-only">, open {project.deployment ? 'deployment' : 'latest commit'}</span>
+          </a>
+          <p class="description">{project.description}</p>
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<style>
+  .projects {
+    margin-top: clamp(4rem, 12vh, 8rem);
+  }
+  h2 {
+    margin: 0 0 0.75rem;
+    color: var(--muted);
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+  ul {
+    list-style: none;
+    margin: 0 -0.75rem;
+    padding: 0;
+  }
+  li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.125rem 1rem;
+    align-items: baseline;
+    padding: 0.875rem 0.75rem;
+    border-radius: 0.5rem;
+  }
+  /* Stretches the repo link over the whole row, so the hover matches what is clickable. */
+  .name::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .name:focus-visible {
+    outline: none;
+  }
+  li:has(.name:focus-visible) {
+    outline: 2px solid var(--accent);
+  }
+  .description {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--muted);
+  }
+  .version {\n    position: relative;\n    z-index: 1;\n    color: var(--muted);\n    font-variant-numeric: tabular-nums;\n  }\n  li:hover .name {
+    color: var(--accent);
+  }
+  li:hover .description,
+  li:hover .version {
+    color: var(--muted-dark);
+  }
+  li .version:hover,
+  li .version:focus-visible {
+    color: var(--accent);
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    li {
+      transition: background-color 0.15s ease;
+    }
+    .description,
+    .version {
+      transition: color 0.15s ease;
+    }
+  }
+  @media (max-width: 30rem) {
+    li {
+      grid-template-columns: 1fr;
+    }
+    .version {
+      order: 3;
+      font-size: 0.875rem;
+    }
+  }
+</style>

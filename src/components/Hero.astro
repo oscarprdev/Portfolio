@@ -1,0 +1,83 @@
+---
+import { profile } from '../data/profile';
+---
+
+<section class="hero">
+  <div class="copy">
+    <p class="name">{profile.name}</p>
+    <h1>
+      {profile.headline.map((line) => <span>{line}</span>)}
+    </h1>
+    <p class="bio">{profile.bio}</p>
+    <ul class="links">
+      {
+        profile.links.map((link) => (
+          <li>
+            <a href={link.href} target="_blank" rel="noopener noreferrer">
+              {link.label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+  <img class="photo" src={profile.photo} alt="Portrait of Óscar Pérez" width="400" height="400" fetchpriority="high" />
+</section>
+
+<style>
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: clamp(2rem, 6vw, 5rem);
+  }
+  .name {
+    margin: 0 0 1.5rem;
+    color: var(--muted);
+    font-size: 1.125rem;
+    text-transform: uppercase;
+  }
+  h1 {
+    margin: 0 0 1.5rem;
+    font-size: clamp(2.25rem, 5.4vw, 4rem);
+    font-weight: 500;
+    line-height: 0.98;
+    letter-spacing: -0.04em;
+    text-transform: uppercase;
+  }
+  h1 span {
+    display: block;
+  }
+  .bio {
+    max-width: 32rem;
+    margin: 0 0 1.75rem;
+    color: var(--muted);
+    font-size: clamp(1rem, 1.6vw, 1.1875rem);
+    line-height: 1.4;
+    text-wrap: pretty;
+  }
+  .links {
+    display: flex;
+    gap: 1.5rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 0.875rem;
+    text-transform: uppercase;
+  }
+  .photo {
+    width: clamp(14rem, 26vw, 22rem);
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 1.25rem;
+  }
+  @media (max-width: 48rem) {
+    .hero {
+      grid-template-columns: 1fr;
+    }
+    .photo {
+      width: min(100%, 16rem);
+    }
+  }
+</style>
