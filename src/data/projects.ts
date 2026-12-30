@@ -5,26 +5,31 @@ export interface Project {
   description: string;
   /** Production deployment. The "updated" version links here. Falls back to the repo. */
   deployment?: string;
+  /** Stays on top of the list, in the order declared here. The rest sort by last update. */
+  pinned?: boolean;
 }
 
 export const owner = 'oscarprdev';
 
 export const projects: Project[] = [
   {
-    repo: 'tiny-coder',
-    name: 'Tiny Coder',
-    description: 'A tiny agentic coding desktop app for macOS.',
+    repo: 'miuracode-landing',
+    name: 'Miuracode',
+    description: 'A small macOS app to work with coding agents using the subscription you already have.',
+    deployment: 'https://miuracode.com',
+    pinned: true,
+  },
+  {
+    repo: 'tiny-pdf',
+    name: 'Tiny PDF',
+    description: 'Upload, read, convert and split PDFs on a tiny platform.',
+    pinned: true,
   },
   {
     repo: 'tiny-bucket',
     name: 'Tiny Bucket',
     description: 'A clean web UI to upload, organize and view files in an R2 bucket.',
     deployment: 'https://tiny-bucket.vercel.app',
-  },
-  {
-    repo: 'tiny-pdf',
-    name: 'Tiny PDF',
-    description: 'Upload, read, convert and split PDFs on a tiny platform.',
   },
   {
     repo: 'compress-it',

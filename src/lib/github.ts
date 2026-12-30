@@ -46,5 +46,9 @@ export async function getProjectVersions(): Promise<ProjectVersion[]> {
   );
   return versions
     .filter((v): v is ProjectVersion => v !== null)
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    .sort((a, b) => {
+      // Pinned projects go first and keep their declared order (the sort is stable).
+      if (a.pinned || b.pinned) return Number(b.pinned ?? false) - Number(a.pinned ?? false);
+      return b.updatedAt.localeCompare(a.updatedAt);
+    });
 }
