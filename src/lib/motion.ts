@@ -35,6 +35,30 @@ export function followTop(current: number, target: number, rate: number, dt: num
   return clamp(damp(current, target, rate, dt), target - maxLag, target + maxLag);
 }
 
+/**
+ * Size of the transition, all in viewport heights: how tall it is, how far the top steps and the
+ * bottom tails spread, and how far the drawn columns may trail behind the scroll.
+ */
+export const CURTAIN = { height: 1.3, step: 1.2, tail: 0.35, lag: 0.12, foot: 0.45 } as const;
+
+/** How far the characters inside a column travel over the whole transition, in viewport heights. */
+const BLOCK_TRAVEL = 1.2;
+
+/** Offset of the characters inside a column: `1` slides them down while scrolling down, `-1` up. */
+export function blockShift(top: number, height: number, viewport: number, direction: 1 | -1): number {
+  if (viewport <= 0 || height <= 0) return 0;
+  const progress = clamp((viewport - top) / (height + viewport));
+  return Math.round(direction * (progress - 0.5) * viewport * BLOCK_TRAVEL);
+}
+
+/**
+ * Extra length below a column, so the bottom edge is as uneven as the top one: the columns that
+ * start highest also hang lowest. Shrinks to nothing as the curtain leaves.
+ */
+export function footLength(exit: number, step: number, amplitude: number): number {
+  return Math.round(amplitude * (1 - step) * (1 - exit ** 3));
+}
+
 /** `top` for a sticky element that may be taller than the viewport, so none of it gets skipped. */
 export function stickyTop(height: number, viewport: number): number {
   return Math.min(0, viewport - height);

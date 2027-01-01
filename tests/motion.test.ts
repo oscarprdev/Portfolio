@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { columnShift, curtainProgress, followTop, miniature, previewPosition, stickyTop } from '../src/lib/motion';
+import { blockShift, CURTAIN, footLength, columnShift, curtainProgress, followTop, miniature, previewPosition, stickyTop } from '../src/lib/motion';
 
 describe('curtainProgress', () => {
   it('is zero before the curtain reaches the viewport', () => {
@@ -107,5 +108,66 @@ describe('miniature', () => {
     const { scale, x } = miniature(390, 331.5, true);
     expect(scale).toBe(0.9);
     expect(195 - 195 * scale + x).toBeCloseTo(343.5);
+  });
+});
+
+describe('curtain geometry', () => {
+  it('is tall enough to cover the screen without dragging, and matches the stylesheet', () => {
+    expect(CURTAIN.height).toBe(1.3);
+    expect(CURTAIN.step).toBe(1.2);
+    const source = readFileSync(new URL('../src/components/Curtain.astro', import.meta.url), 'utf8');
+    expect(source).toContain(`height: ${CURTAIN.height * 100}vh;`);
+  });
+
+  it('only ever travels upwards, with the entrance and the exit overlapping', () => {
+    const viewport = 1000;
+    const height = viewport * CURTAIN.height;
+    let last = Infinity;
+    for (let top = viewport; top >= -height; top -= 10) {
+      const shift = columnShift(
+        curtainProgress(top, height, viewport),
+        { step: 1, tail: 1.1 },
+        viewport * CURTAIN.step,
+        viewport * CURTAIN.tail,
+      );
+      expect(top + shift).toBeLessThanOrEqual(last);
+      last = top + shift;
+    }
+  });
+});
+
+describe('blockShift', () => {
+  const viewport = 1000;
+  const height = 1300;
+
+  it('moves neighbouring columns in opposite directions as the page scrolls', () => {
+    const at = (top: number, direction: 1 | -1) => blockShift(top, height, viewport, direction);
+    expect(at(0, 1)).toBeGreaterThan(at(500, 1));
+    expect(at(0, -1)).toBeLessThan(at(500, -1));
+  });
+
+  it('stays within the spare blocks rendered above and below the column', () => {
+    expect(blockShift(5000, height, viewport, 1)).toBe(-600);
+    expect(blockShift(-5000, height, viewport, 1)).toBe(600);
+  });
+
+  it('survives a zero sized viewport', () => {
+    expect(blockShift(0, 0, 0, 1)).toBe(0);
+  });
+});
+
+describe('footLength', () => {
+  it('gives the bottom edge the same uneven blocks as the top', () => {
+    expect(footLength(0, 0, 400)).toBe(400);
+    expect(footLength(0, 0.75, 400)).toBe(100);
+  });
+
+  it('is gone once the curtain leaves, so nothing hangs over the next section', () => {
+    for (const step of [0, 0.5, 1]) expect(footLength(1, step, 400)).toBe(0);
+  });
+
+  it('matches the extra column length in the stylesheet', () => {
+    const source = readFileSync(new URL('../src/components/Curtain.astro', import.meta.url), 'utf8');
+    expect(source).toContain(`margin-bottom: -${CURTAIN.foot * 100}vh;`);
   });
 });

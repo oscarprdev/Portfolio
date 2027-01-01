@@ -69,30 +69,20 @@ const box = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) =>
     </h1>
     <p class="mono">{profile.subline}</p>
   </div>
-  <button class="pause mono" type="button" aria-pressed="false">Pause motion</button>
 </section>
 
 <script>
   import { heroField } from '../lib/heroField';
 
   heroField(document.querySelector<HTMLElement>('.hero')!);
-
-  const hero = document.querySelector<HTMLElement>('.hero')!;
-  const pause = hero.querySelector<HTMLButtonElement>('.pause')!;
-  // The hero stays stuck under the curtain, so the browser would not scroll to a covered button by itself.
-  pause.addEventListener('focus', () => pause.matches(':focus-visible') && scrollTo(0, 0));
-  pause.addEventListener('click', () => {
-    const paused = pause.getAttribute('aria-pressed') !== 'true';
-    pause.setAttribute('aria-pressed', String(paused));
-    hero.classList.toggle('paused', paused);
-  });
 </script>
 
 <style>
   .hero {
     position: relative;
     display: grid;
-    grid-template-columns: 45% minmax(0, 1fr);
+    /* The collage stops short of the centred name, which sits straight on the page. */
+    grid-template-columns: min(45%, 50% - 7rem) minmax(0, 1fr);
     height: 100svh;
     min-height: 34rem;
     overflow: hidden;
@@ -186,28 +176,9 @@ const box = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) =>
     margin: 0;
     font-size: clamp(0.8125rem, 1.05vw, 1.0625rem);
   }
-  .pause {
-    display: none;
-    position: absolute;
-    right: var(--edge);
-    bottom: 1.25rem;
-    min-height: 2.25rem;
-    padding: 0 0.75rem;
-    border: 0;
-    background: #fff;
-    color: var(--muted-text);
-  }
-
   @media (prefers-reduced-motion: no-preference) {
-    /* Only with JavaScript, which is what makes the pause button work. */
     :global(html.motion) .reel {
       animation: drift 60s linear infinite;
-    }
-    :global(html.motion) .paused .reel {
-      animation-play-state: paused;
-    }
-    :global(html.motion) .pause {
-      display: block;
     }
   }
   @keyframes drift {

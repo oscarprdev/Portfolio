@@ -2,7 +2,7 @@
 import { profile } from '../data/profile';
 
 // A non-breaking space, or the inline block holding it would collapse.
-const letters = [...profile.name.toLowerCase()].map((letter) => (letter === ' ' ? '\u00a0' : letter));
+const letters = [...profile.name.toUpperCase()].map((letter) => (letter === ' ' ? '\u00a0' : letter));
 ---
 
 <div class="preloader" aria-hidden="true">
@@ -74,8 +74,7 @@ const letters = [...profile.name.toLowerCase()].map((letter) => (letter === ' ' 
       .from('.hero .tile, .hero .stone', { ...enter, y: 70, scale: 0.9, opacity: 0, stagger: 0.035 }, 'fly+=1.3')
       .from('.hero h1 .line', { ...enter, y: 48, opacity: 0, stagger: 0.09 }, 'fly+=1.45')
       .from('.hero .copy p', { ...enter, y: 20, opacity: 0 }, 'fly+=1.65')
-      .from('.hero .art', { duration: duration.xl, ease: ease.out, opacity: 0, scale: 0.82, clearProps: 'opacity,scale' }, 'fly+=1.6')
-      .from('.hero .pause', { ...enter, opacity: 0 }, 'fly+=1.8');
+      .from('.hero .art', { duration: duration.xl, ease: ease.out, opacity: 0, scale: 0.82, clearProps: 'opacity,scale' }, 'fly+=1.6');
   };
 
   const load = {

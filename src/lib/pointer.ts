@@ -3,7 +3,7 @@ import { gsap } from 'gsap';
 import { magnet } from './feel';
 import { duration, ease } from './tokens';
 
-const MAGNETS = '.header .button, .header .menu-button, .header .contact, button.submit, a.submit, .pause';
+const MAGNETS = '.header .button, .header .menu-button, .header .contact, button.submit, a.submit';
 
 export function pointerPhysics(): void {
   if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;

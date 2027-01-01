@@ -9,9 +9,11 @@ interface Props {
   tone: number;
   sizes: string;
   eager?: boolean;
+  /** Whether the placeholder spells out the project name. */
+  label?: boolean;
 }
 
-const { repo, name, tone, sizes, eager = false } = Astro.props;
+const { repo, name, tone, sizes, eager = false, label = true } = Astro.props;
 const image = projectImage(repo);
 ---
 
@@ -27,7 +29,7 @@ const image = projectImage(repo);
     />
   ) : (
     <span class={`media placeholder tone-${tone % 7}`} aria-hidden="true">
-      <span class="label">{name}</span>
+      {label && <span class="label">{name}</span>}
     </span>
   )
 }

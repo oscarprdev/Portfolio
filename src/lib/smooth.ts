@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { createLocks } from './locks';
+import { snapTransition } from './snap';
 
 const root = document.documentElement;
 let lenis: Lenis | undefined;
@@ -14,6 +15,8 @@ if (root.classList.contains('motion')) {
   // One clock for scroll and tweens, so scrubbed motion never runs a frame behind.
   gsap.ticker.add((time) => lenis!.raf(time * 1000));
   gsap.ticker.lagSmoothing(0);
+  const intro = document.querySelector<HTMLElement>('main > .intro');
+  if (intro) snapTransition(lenis, intro);
 }
 
 export const locks = createLocks((locked) => {

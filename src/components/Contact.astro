@@ -11,6 +11,7 @@ const firstName = profile.name.split(' ')[0];
 ---
 
 <section id="contact" class="contact" aria-labelledby="contact-title">
+  <div class="ink" aria-hidden="true"></div>
   <p class="label mono">Get in touch</p>
   <div class="content">
     <h2 id="contact-title">Contact me</h2>
@@ -78,10 +79,14 @@ const firstName = profile.name.split(' ')[0];
       }
     </div>
   </div>
+  <p class="giant" aria-hidden="true"><span>{profile.name.toUpperCase()}</span></p>
 </section>
 
 <script>
+  import { contactSection } from '../lib/contact';
   import { buildMailto } from '../lib/mailto';
+
+  contactSection(document.querySelector<HTMLElement>('#contact')!);
 
   const form = document.querySelector<HTMLFormElement>('.contact form');
   // A field that fails validation says so with a shake. `invalid` does not bubble, hence the capture.
@@ -116,19 +121,19 @@ const firstName = profile.name.split(' ')[0];
   .contact {
     --focus: #fff;
     --head: 15rem;
-    --foot: 8rem;
+    --foot: 4rem;
     position: relative;
     isolation: isolate;
     display: grid;
     grid-template-columns: 52% minmax(0, 1fr);
-    align-content: start;
+    grid-template-rows: 1fr auto;
+    overflow: hidden;
     min-height: 100svh;
     background: var(--taupe-deep);
     color: #fff;
   }
   /* The ink half, cut in stair steps, with a faint dot matrix. */
-  .contact::before {
-    content: '';
+  .ink {
     position: absolute;
     inset: 0;
     z-index: -1;
@@ -137,6 +142,44 @@ const firstName = profile.name.split(' ')[0];
       0 0, 72% 0, 72% var(--head), 52% var(--head), 52% calc(100% - var(--foot)),
       31% calc(100% - var(--foot)), 31% 100%, 0 100%
     );
+  }
+  .ink :global(canvas) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  /* The canvas takes over the dots. */
+  .ink:global(.live) {
+    background: var(--ink);
+  }
+  /* Half of it falls past the edge of the page. */
+  .giant {
+    position: relative;
+    grid-column: 1 / -1;
+    height: 0.72em;
+    margin: 0 var(--edge);
+    overflow: hidden;
+    color: #e0ddd6;
+    font: 600 calc((100vw - 2 * var(--edge)) / 5.6) / 1 var(--sans);
+    letter-spacing: -0.055em;
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
+  }
+  .giant span {
+    display: block;
+    /* Room for the accent on a capital, which rises above the line box. */
+    padding-top: 0.08em;
+  }
+  .giant :global(canvas) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .giant:global(.live) span {
+    opacity: 0;
   }
   .label {
     margin: 0;
@@ -386,10 +429,10 @@ const firstName = profile.name.split(' ')[0];
   @media (max-width: 56rem) {
     .contact {
       --head: 9rem;
-      --foot: 5rem;
+      --foot: 3rem;
       grid-template-columns: minmax(0, 1fr);
     }
-    .contact::before {
+    .ink {
       clip-path: polygon(
         0 0, 100% 0, 100% calc(var(--head) + var(--header)), 70% calc(var(--head) + var(--header)),
         70% calc(var(--head) + var(--header) + 2rem), 0 calc(var(--head) + var(--header) + 2rem)

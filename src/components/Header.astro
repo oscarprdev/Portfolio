@@ -20,7 +20,7 @@ const github = profile.links.find((link) => link.label === 'GitHub')!;
       <a href="#about">About</a>
     </nav>
   </div>
-  <a class="wordmark" href="#top">{profile.name.toLowerCase()}<span aria-hidden="true"></span></a>
+  <a class="wordmark" href="#top">{profile.name.toUpperCase()}<span aria-hidden="true"></span></a>
   <div class="end">
     <a class="contact mono" href="#contact">Contact</a>
     <a class="button mono" href={github.href} target="_blank" rel="noopener noreferrer">{github.label}</a>
@@ -43,7 +43,9 @@ const github = profile.links.find((link) => link.label === 'GitHub')!;
             sections.map((section, index) => (
               <li>
                 <a href={section.href}>
-                  <span class="index mono" aria-hidden="true">0{index + 1}</span>
+                  <span class="index" aria-hidden="true">
+                    <span>0{index + 1}</span>
+                  </span>
                   <span class="mask">
                     <span class="text">{section.label}</span>
                   </span>
@@ -317,7 +319,7 @@ const github = profile.links.find((link) => link.label === 'GitHub')!;
     color: #1f1d1a;
   }
   .header.on-curtain .wordmark span {
-    background: #fff;
+    background: #1f1d1a;
   }
 
   .menu {
@@ -412,18 +414,33 @@ const github = profile.links.find((link) => link.label === 'GitHub')!;
     list-style: none;
   }
   .menu nav a {
+    position: relative;
+    isolation: isolate;
     display: flex;
-    align-items: baseline;
-    gap: 1.25rem;
-    padding: 0.25rem 0;
+    padding: 0.35em 0 0.35em 0.6em;
     font-size: clamp(1.75rem, min(calc(var(--menu-width) * 0.11), 9vh), 5rem);
     font-weight: 500;
     line-height: 1.1;
     letter-spacing: -0.04em;
   }
+  /* A watermark behind the label. Faint through the colour, so opacity stays free to animate. */
   .index {
-    flex: none;
-    color: #f0b068;
+    position: absolute;
+    z-index: -1;
+    top: 50%;
+    left: 0;
+    margin-top: -0.5em;
+    color: rgb(240 140 55 / 0.18);
+    font-size: 2.1em;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.06em;
+    pointer-events: none;
+    user-select: none;
+  }
+  .index span {
+    display: block;
+    transform-origin: left;
   }
   .mask {
     display: block;
@@ -447,11 +464,15 @@ const github = profile.links.find((link) => link.label === 'GitHub')!;
   }
   @media (prefers-reduced-motion: no-preference) {
     .mask,
+    .index span,
     .external a {
       transition:
         transform var(--dur-base) var(--ease-spring),
         opacity var(--dur-base),
         color var(--dur-base);
+    }
+    .menu nav a:is(:hover, :focus-visible) .index span {
+      transform: translateX(-0.06em) scale(1.12);
     }
     .menu nav a:is(:hover, :focus-visible) .mask {
       transform: translateX(1.25rem);

@@ -31,7 +31,6 @@ const initials = profile.name.split(' ').map((word) => word[0]).join('');
   <div class="heading">
     <p class="mono">About</p>
     <h2 id="about-title">About me</h2>
-    <button class="pause mono" type="button" aria-pressed="false" aria-controls="about-track" hidden>Pause motion</button>
   </div>
   <div id="about-track" class="track" tabindex="0" role="group" aria-label="About me cards">
     <div class="rail">
@@ -85,21 +84,18 @@ const initials = profile.name.split(' ').map((word) => word[0]).join('');
   const track = about.querySelector<HTMLElement>('.track')!;
   const rail = track.querySelector<HTMLElement>('.rail')!;
   const group = rail.querySelector<HTMLElement>('.group')!;
-  const pause = about.querySelector<HTMLButtonElement>('.pause')!;
 
   // Without this the row stays as rendered: a single group, scrolled by hand.
   if (document.documentElement.classList.contains('motion')) {
     let tween: gsap.core.Tween | undefined;
     let period = 0;
-    let stopped = false;
-    let hovered = false;
     let focused = false;
     let visible = true;
 
     const sync = (ease = 0.4) => {
       if (!tween) return;
       tween.paused(!visible);
-      gsap.to(tween, { timeScale: stopped || hovered || focused ? 0 : 1, duration: focused ? 0 : ease, overwrite: true });
+      gsap.to(tween, { timeScale: focused ? 0 : 1, duration: focused ? 0 : ease, overwrite: true });
     };
 
     // A copy is only there to fill the loop: still clickable, but not reachable twice.
@@ -122,13 +118,12 @@ const initials = profile.name.split(' ').map((word) => word[0]).join('');
       while (rail.children.length > layout.copies) rail.lastElementChild!.remove();
       while (rail.children.length < layout.copies) rail.append(copy());
       tween = gsap.fromTo(rail, { x: 0 }, { x: -period, duration: layout.duration, ease: 'none', repeat: -1 });
-      tween.progress(progress).timeScale(stopped || hovered || focused ? 0 : 1);
+      tween.progress(progress).timeScale(focused ? 0 : 1);
       tween.paused(!visible);
     };
 
     track.classList.add('running');
     track.removeAttribute('tabindex');
-    pause.hidden = false;
     new ResizeObserver(build).observe(track);
     new ResizeObserver(build).observe(group);
     new IntersectionObserver(([entry]) => {
@@ -136,27 +131,13 @@ const initials = profile.name.split(' ').map((word) => word[0]).join('');
       sync(0);
     }).observe(track);
 
-    pause.addEventListener('click', () => {
-      stopped = !stopped;
-      pause.setAttribute('aria-pressed', String(stopped));
-      sync();
-    });
-    // Touch has no hover: a tap would leave the row stuck, and the button covers it.
-    track.addEventListener('pointerenter', (event) => {
-      hovered = event.pointerType === 'mouse';
-      sync();
-    });
-    track.addEventListener('pointerleave', () => {
-      hovered = false;
-      sync();
-    });
     track.addEventListener('focusin', (event) => {
       const target = event.target as HTMLElement;
       if (!target.matches(':focus-visible')) return;
       focused = true;
       sync(0);
       const card = target.closest<HTMLElement>('.card');
-      const edge = parseFloat(getComputedStyle(pause.parentElement!).paddingLeft);
+      const edge = parseFloat(getComputedStyle(about.querySelector('.heading')!).paddingLeft);
       if (card) tween?.progress(progressForOffset(card.offsetLeft - edge, period));
     });
     track.addEventListener('focusout', () => {
@@ -172,7 +153,7 @@ const initials = profile.name.split(' ').map((word) => word[0]).join('');
   }
   .heading {
     display: grid;
-    grid-template-columns: 53% minmax(0, 1fr) auto;
+    grid-template-columns: 53% minmax(0, 1fr);
     align-items: start;
     margin-bottom: clamp(2.5rem, 5vw, 5rem);
     padding: 0 var(--edge);
@@ -180,19 +161,6 @@ const initials = profile.name.split(' ').map((word) => word[0]).join('');
   .heading p {
     margin: 0.5rem 0 0;
     color: var(--muted-text);
-  }
-  .pause:not([hidden]) {
-    display: inline-flex;
-    align-items: center;
-    min-height: 2.75rem;
-    padding: 0 1rem;
-    border: 0;
-    background: var(--stone);
-    color: var(--ink);
-  }
-  .pause[aria-pressed='true'] {
-    background: var(--ink);
-    color: #fff;
   }
   .track {
     overflow-x: auto;
@@ -233,14 +201,6 @@ const initials = profile.name.split(' ').map((word) => word[0]).join('');
     width: min(21rem, 82vw);
     scroll-snap-align: start;
     background: var(--stone);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .pause {
-      transition:
-        scale var(--dur-fast) var(--ease-out),
-        background-color var(--dur-base),
-        color var(--dur-base);
-    }
   }
   .short { height: 23rem; }
   .medium { height: 25rem; }
@@ -302,11 +262,8 @@ const initials = profile.name.split(' ').map((word) => word[0]).join('');
   }
   @media (max-width: 56rem) {
     .heading {
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr);
       row-gap: 0.75rem;
-    }
-    .heading p {
-      grid-column: 1 / -1;
     }
   }
 </style>
