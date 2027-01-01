@@ -1,0 +1,507 @@
+---
+import { profile } from '../data/profile';
+
+const sections = [
+  { label: 'Featured works', href: '#work' },
+  { label: 'All projects', href: '#projects' },
+  { label: 'About me', href: '#about' },
+  { label: 'Contact', href: '#contact' },
+];
+const github = profile.links.find((link) => link.label === 'GitHub')!;
+---
+
+<header class="header" data-theme="clear">
+  <div class="start">
+    <button class="menu-button mono" type="button" aria-haspopup="dialog" aria-controls="menu" aria-expanded="false">
+      Menu
+    </button>
+    <nav class="inline-nav mono" aria-label="Sections">
+      <a href="#projects">Projects</a>
+      <a href="#about">About</a>
+    </nav>
+  </div>
+  <a class="wordmark" href="#top">{profile.name.toLowerCase()}<span aria-hidden="true"></span></a>
+  <div class="end">
+    <a class="contact mono" href="#contact">Contact</a>
+    <a class="button mono" href={github.href} target="_blank" rel="noopener noreferrer">{github.label}</a>
+  </div>
+</header>
+
+<dialog id="menu" class="menu" aria-label="Menu" data-lenis-prevent>
+  <div class="scrim" aria-hidden="true"></div>
+  <div class="panel">
+    <div class="slats" aria-hidden="true">
+      {Array.from({ length: 3 }, () => <span class="slat"><i></i><b></b></span>)}
+    </div>
+    <div class="body">
+      <button class="close mono" type="button" aria-label="Close menu">
+        <span class="swap" aria-hidden="true"><span class="words"><span>Menu</span><span>Close</span></span></span>
+      </button>
+      <nav aria-label="Main">
+        <ul>
+          {
+            sections.map((section, index) => (
+              <li>
+                <a href={section.href}>
+                  <span class="index mono" aria-hidden="true">0{index + 1}</span>
+                  <span class="mask">
+                    <span class="text">{section.label}</span>
+                  </span>
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+      <ul class="external mono">
+        {profile.links.map((link) => <li><a href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a></li>)}
+      </ul>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  import { gsap } from 'gsap';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+  import { headerTheme } from '../lib/header';
+  import { miniature } from '../lib/motion';
+  import { locks, scrollToHash } from '../lib/smooth';
+  import { duration, ease } from '../lib/tokens';
+
+  const header = document.querySelector<HTMLElement>('.header')!;
+  const menu = document.querySelector<HTMLDialogElement>('#menu')!;
+  const opener = header.querySelector<HTMLButtonElement>('.menu-button')!;
+  const close = menu.querySelector<HTMLButtonElement>('.close')!;
+  // Scoped: <html> carries the same class while the preloader plays.
+  const intro = document.querySelector<HTMLElement>('main > .intro')!;
+  const contact = document.querySelector<HTMLElement>('#contact')!;
+  const curtain = document.querySelector<HTMLElement>('.curtain')!;
+  const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+  const narrow = matchMedia('(max-width: 48rem)');
+  const root = document.documentElement;
+  const page = document.querySelector<HTMLElement>('main')!;
+  const panel = menu.querySelector<HTMLElement>('.panel')!;
+
+  // The page, header included, shrinks into a card beside the sidebar while the menu is open.
+  const shrink = { progress: 0 };
+  let frame = { scale: 1, x: 0, width: 0, height: 0, above: 0, below: 0 };
+  let resized = false;
+
+  const restore = () => {
+    for (const element of [page, header]) {
+      for (const property of ['transform', 'transform-origin', 'clip-path', 'will-change']) {
+        element.style.removeProperty(property);
+      }
+      if (!element.getAttribute('style')) element.removeAttribute('style');
+    }
+  };
+  const measure = () => {
+    // Read the page untransformed.
+    restore();
+    const { top } = page.getBoundingClientRect();
+    const width = root.clientWidth;
+    const height = innerHeight;
+    frame = {
+      ...miniature(width, panel.offsetWidth, narrow.matches),
+      width,
+      height,
+      above: -top,
+      below: Math.max(0, page.offsetHeight + top - height),
+    };
+  };
+  const draw = () => {
+    if (!menu.open) return;
+    const { x, width, height, above, below } = frame;
+    const scale = 1 + (frame.scale - 1) * shrink.progress;
+    const transform = `translate3d(${x * shrink.progress}px, 0, 0) scale(${scale})`;
+    const radius = `${(16 * shrink.progress) / scale}px`;
+    // Scaled about the middle of what is on screen, and cut down to it.
+    Object.assign(page.style, {
+      willChange: 'transform',
+      transformOrigin: `${width / 2}px ${above + height / 2}px`,
+      transform,
+      clipPath: `inset(${above}px 0 ${below}px 0 round ${radius})`,
+    });
+    Object.assign(header.style, {
+      willChange: 'transform',
+      transformOrigin: `${width / 2}px ${height / 2}px`,
+      transform,
+      clipPath: `inset(0 round ${radius} ${radius} 0 0)`,
+    });
+  };
+
+  const find = (selector: string) => menu.querySelectorAll(selector);
+  const timeline = gsap
+    .timeline({
+      paused: true,
+      defaults: { ease: ease.inOut, duration: duration.slow },
+      onReverseComplete: () => menu.close(),
+    })
+    // Orange leads, ink follows: the same stair steps as the curtain.
+    .fromTo(find('.slat i'), { yPercent: -101 }, { yPercent: 0, stagger: 0.05 }, 0)
+    .fromTo(find('.slat b'), { yPercent: -101 }, { yPercent: 0, stagger: 0.05 }, 0.12)
+    .fromTo(shrink, { progress: 0 }, { progress: 1, duration: duration.xl, onUpdate: draw }, 0)
+    .fromTo(find('.scrim'), { opacity: 0 }, { opacity: 1 }, 0)
+    .fromTo(find('.words'), { yPercent: 0 }, { yPercent: -50 }, 0.15)
+    .fromTo(find('.text'), { yPercent: 115 }, { yPercent: 0, ease: ease.out, duration: duration.xl, stagger: 0.06 }, 0.4)
+    .fromTo(find('.index, .external li'), { opacity: 0, y: 16 }, { opacity: 1, y: 0, ease: ease.out, stagger: 0.04 }, 0.55);
+
+  let opening = false;
+  let destination: string | undefined;
+
+  const open = () => {
+    opening = true;
+    opener.setAttribute('aria-expanded', 'true');
+    if (!menu.open) {
+      menu.showModal();
+      locks.lock('menu');
+      root.classList.add('menu-open');
+      measure();
+    }
+    // Picks up from wherever it is, so it can be reopened halfway through closing.
+    if (motion.matches) timeline.timeScale(1).play();
+    else timeline.progress(1);
+    draw();
+  };
+  const shut = () => {
+    opening = false;
+    opener.setAttribute('aria-expanded', 'false');
+    if (motion.matches && timeline.progress() > 0) {
+      // Skips the settled tail of the text reveal, so the page starts growing back at once.
+      timeline.time(Math.min(timeline.time(), duration.xl)).timeScale(1.7).reverse();
+    } else menu.close();
+  };
+
+  opener.addEventListener('click', open);
+  close.addEventListener('click', () => (opening ? shut() : open()));
+  menu.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    shut();
+  });
+  menu.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    shut();
+  });
+  menu.querySelector('.scrim')!.addEventListener('click', shut);
+  menu.addEventListener('click', (event) => {
+    const link = (event.target as Element).closest('a');
+    if (!link) return;
+    const href = link.getAttribute('href')!;
+    if (href.startsWith('#')) {
+      event.preventDefault();
+      destination = href;
+    }
+    shut();
+  });
+  menu.addEventListener('close', () => {
+    // The browser can close a dialog on its own, so every way out ends here.
+    opening = false;
+    opener.setAttribute('aria-expanded', 'false');
+    timeline.pause(0);
+    // Cleared before anything measures the page again, the hash scroll above all.
+    root.classList.remove('menu-open');
+    restore();
+    locks.unlock('menu');
+    // Triggers refreshed during a resize saw the shrunken page.
+    if (resized && motion.matches) ScrollTrigger.refresh();
+    resized = false;
+    update();
+    if (destination) scrollToHash(destination);
+    destination = undefined;
+  });
+
+  const update = () => {
+    // A shrunken page would give false positions.
+    if (root.classList.contains('menu-open')) return;
+    header.dataset.theme = headerTheme(
+      header.offsetHeight,
+      intro.getBoundingClientRect().bottom,
+      contact.getBoundingClientRect().top,
+    );
+    const { top, bottom } = curtain.getBoundingClientRect();
+    header.classList.toggle('on-curtain', top < header.offsetHeight / 2 && bottom > header.offsetHeight / 2);
+  };
+  addEventListener('scroll', update, { passive: true });
+  addEventListener('resize', () => {
+    if (!menu.open) return update();
+    resized = true;
+    measure();
+    draw();
+  });
+  update();
+</script>
+
+<style>
+  .header {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 0.75rem;
+    height: var(--header);
+    padding: 0 var(--edge);
+    background: #fff;
+  }
+  .header[data-theme='clear'] {
+    background: transparent;
+  }
+  .header[data-theme='contact'] {
+    --focus: #fff;
+    background: var(--ink);
+    color: #fff;
+  }
+  .start {
+    display: flex;
+    gap: 1.5rem;
+  }
+  .menu-button,
+  .contact,
+  .inline-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
+    padding: 0 0.5rem;
+    border: 0;
+    background: transparent;
+    color: inherit;
+  }
+  .menu-button {
+    margin-left: -0.5rem;
+  }
+  .header[data-theme='clear'] .menu-button,
+  .header[data-theme='clear'] .contact {
+    background: #fff;
+  }
+  .inline-nav {
+    display: none;
+  }
+  .wordmark {
+    font: 600 1.625rem/1 var(--sans);
+    letter-spacing: -0.055em;
+    white-space: nowrap;
+  }
+  .wordmark span {
+    display: inline-block;
+    width: 0.24em;
+    height: 0.24em;
+    margin-left: 0.1em;
+    background: var(--accent);
+  }
+  .end {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 1rem;
+  }
+  .button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
+    padding: 0 1.375rem;
+    background: var(--ink);
+    color: #fff;
+  }
+  .button:hover {
+    background: #35332f;
+  }
+  .header[data-theme='contact'] .button {
+    background: #fff;
+    color: var(--ink);
+  }
+
+  /* Dark enough to read over the orange. */
+  .header.on-curtain .wordmark {
+    color: #1f1d1a;
+  }
+  .header.on-curtain .wordmark span {
+    background: #fff;
+  }
+
+  .menu {
+    --focus: #fff;
+    --menu-width: max(40vw, 24rem);
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    overflow: hidden;
+  }
+  .menu::backdrop {
+    background: transparent;
+  }
+  /* Blurs the shrunken page through a viewport sized layer; only its opacity animates. */
+  .scrim {
+    position: absolute;
+    inset: 0;
+    -webkit-backdrop-filter: blur(2.5px);
+    backdrop-filter: blur(2.5px);
+  }
+  .panel {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--menu-width);
+  }
+  .slats {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .slat {
+    position: relative;
+  }
+  .slat i,
+  .slat b {
+    position: absolute;
+    inset: 0 -1px 0 0;
+  }
+  .slat i {
+    background: linear-gradient(#f0b068, #d8783a);
+  }
+  .slat b {
+    background: var(--ink);
+  }
+  .body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2rem;
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 var(--edge) 2rem;
+  }
+  /* Sits exactly where the Menu button was, so the word rolls over in place. */
+  .close {
+    flex: none;
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    height: 2.5rem;
+    margin: calc((var(--header) - 2.5rem) / 2) 0 0 -0.5rem;
+    padding: 0 0.5rem;
+    border: 0;
+    background: transparent;
+    color: inherit;
+  }
+  .swap {
+    display: block;
+    height: 1.5em;
+    overflow: hidden;
+  }
+  .words {
+    display: block;
+    text-align: left;
+  }
+  .words span {
+    display: block;
+    height: 1.5em;
+  }
+  .menu ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .menu nav a {
+    display: flex;
+    align-items: baseline;
+    gap: 1.25rem;
+    padding: 0.25rem 0;
+    font-size: clamp(1.75rem, min(calc(var(--menu-width) * 0.11), 9vh), 5rem);
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: -0.04em;
+  }
+  .index {
+    flex: none;
+    color: #f0b068;
+  }
+  .mask {
+    display: block;
+    overflow: hidden;
+    padding-bottom: 0.08em;
+  }
+  .text {
+    display: block;
+  }
+  .external {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1.5rem;
+  }
+  .external a {
+    display: inline-block;
+    padding: 0.5rem 0;
+  }
+  .external a:hover {
+    color: #f0b068;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mask,
+    .external a {
+      transition:
+        transform var(--dur-base) var(--ease-spring),
+        opacity var(--dur-base),
+        color var(--dur-base);
+    }
+    .menu nav a:is(:hover, :focus-visible) .mask {
+      transform: translateX(1.25rem);
+    }
+    .menu nav:has(a:hover) a:not(:hover, :focus-visible) .mask {
+      opacity: 0.4;
+    }
+    .external a:hover {
+      transform: translateY(-0.2rem);
+    }
+  }
+
+  @media (max-width: 48rem) {
+    .menu {
+      --menu-width: 85vw;
+    }
+  }
+  @media (max-width: 40rem) {
+    .header[data-theme='clear'] {
+      background: #fff;
+    }
+    .contact {
+      display: none;
+    }
+    .wordmark {
+      font-size: 1.25rem;
+    }
+    .button {
+      padding: 0 0.75rem;
+    }
+  }
+  /* Without JavaScript the menu cannot be relied on, so plain links replace it. */
+  @media (scripting: none) {
+    .header {
+      position: absolute;
+    }
+    .menu-button {
+      display: none;
+    }
+    .inline-nav {
+      display: flex;
+      gap: 0.5rem;
+    }
+  }
+  @media (scripting: none) and (max-width: 40rem) {
+    .inline-nav {
+      display: none;
+    }
+    .contact {
+      display: inline-flex;
+    }
+  }
+</style>

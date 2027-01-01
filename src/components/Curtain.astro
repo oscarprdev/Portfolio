@@ -1,0 +1,163 @@
+---
+import { scatterGlyphs } from '../lib/ascii';
+
+// `step` staggers the top edge while covering the hero, `tail` the bottom edge while leaving.
+const columns = [
+  { step: 0.34, tail: 0.6 },
+  { step: 0.86, tail: 0.15 },
+  { step: 0.04, tail: 1.1 },
+  { step: 1, tail: 0.4 },
+  { step: 0.52, tail: 0.9 },
+];
+---
+
+<div class="curtain" aria-hidden="true">
+  {
+    columns.map(({ step, tail }, index) => (
+      <div class="column" data-step={step} data-tail={tail} style={`--step:${step};--index:${index}`}>
+        <div class="glyphs">
+          <pre>{scatterGlyphs(70, 130, 0.03, index + 11)}</pre>
+          <pre>{scatterGlyphs(70, 130, 0.03, index + 41)}</pre>
+        </div>
+      </div>
+    ))
+  }
+</div>
+
+<script>
+  import { gsap } from 'gsap';
+  import { columnShift, curtainProgress, followTop, stickyTop } from '../lib/motion';
+  import '../lib/smooth';
+
+  if (document.documentElement.classList.contains('motion')) {
+    const curtain = document.querySelector<HTMLElement>('.curtain')!;
+    const hero = document.querySelector<HTMLElement>('.hero')!;
+    const columns = [...curtain.querySelectorAll<HTMLElement>('.column')].map((element, index) => ({
+      element,
+      glyphs: element.querySelector<HTMLElement>('.glyphs')!,
+      step: Number(element.dataset.step),
+      tail: Number(element.dataset.tail),
+      // How eagerly each column follows the scroll, and how fast its characters drift.
+      rate: 16 + ((index * 3) % 5) * 2,
+      depth: 0.08 + ((index * 5) % 7) * 0.05,
+      top: 0,
+    }));
+    let running = false;
+
+    const draw = (_time: number, delta: number) => {
+      // The open menu scales the page, which would falsify the measurement. Wait it out.
+      if (document.documentElement.classList.contains('menu-open')) return;
+      const { top, height } = curtain.getBoundingClientRect();
+      const viewport = innerHeight;
+      let settled = true;
+      for (const column of columns) {
+        // After a jump there is nothing to trail behind.
+        const jumped = Math.abs(top - column.top) > viewport * 1.5;
+        // Lagging by no more than the hold keeps the hero covered when it starts to leave.
+        column.top = jumped ? top : followTop(column.top, top, column.rate, delta / 1000, height - viewport);
+        if (Math.abs(top - column.top) > 0.5) settled = false;
+        else column.top = top;
+        const progress = curtainProgress(column.top, height, viewport);
+        const shift = columnShift(progress, column, viewport * 0.7, viewport);
+        const drift = ((viewport - column.top) / (height + viewport)) * column.depth * viewport;
+        column.element.style.transform = `translate3d(0, ${shift}px, 0)`;
+        column.glyphs.style.transform = `translate3d(0, ${-Math.max(0, drift).toFixed(1)}px, 0)`;
+      }
+      if (settled) stop();
+    };
+    const stop = () => {
+      running = false;
+      gsap.ticker.remove(draw);
+    };
+    const start = () => {
+      if (running) return;
+      running = true;
+      gsap.ticker.add(draw);
+    };
+    const measure = () => {
+      hero.style.top = `${stickyTop(hero.offsetHeight, innerHeight)}px`;
+      start();
+    };
+    addEventListener('scroll', start, { passive: true });
+    addEventListener('resize', measure);
+    // The characters only twinkle while there is something to see.
+    new IntersectionObserver(([entry]) => curtain.classList.toggle('live', entry!.isIntersecting), {
+      rootMargin: '50% 0%',
+    }).observe(curtain);
+    measure();
+  }
+</script>
+
+<style>
+  /* Static stair-step band: what reduced motion and no JavaScript get. */
+  .curtain {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: 18rem;
+    pointer-events: none;
+  }
+  .column {
+    position: relative;
+    margin-top: calc(var(--step) * 9rem);
+    /* One pixel over the neighbour, or a hairline shows between moving columns. */
+    margin-right: -1px;
+    overflow: hidden;
+    /* One gradient spread across the five columns. */
+    background: linear-gradient(115deg, #f0b068, #d8783a) calc(var(--index) * 100% / 4) 0 / 500% 100%;
+  }
+  .column:last-child {
+    margin-right: 0;
+  }
+  .glyphs {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+  pre {
+    margin: 0;
+    padding-top: 1rem;
+    color: rgb(255 255 255 / 0.7);
+    font: 400 0.8125rem/1.7 var(--mono);
+    user-select: none;
+  }
+  pre + pre {
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+  }
+  :global(html.motion) .curtain {
+    height: 130vh;
+  }
+  :global(html.motion) .column {
+    margin-top: 0;
+  }
+  :global(html.motion) .curtain:global(.live) .column {
+    will-change: transform;
+  }
+  /* Two layers of characters trading places, opacity only. */
+  :global(html.motion) .curtain:global(.live) pre {
+    animation: twinkle 1.8s steps(5) calc(var(--index) * -0.7s) infinite alternate;
+  }
+  :global(html.motion) .curtain:global(.live) pre + pre {
+    animation-name: twinkle-back;
+  }
+  @keyframes twinkle {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0.1;
+    }
+  }
+  @keyframes twinkle-back {
+    from {
+      opacity: 0.1;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+</style>

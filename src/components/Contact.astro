@@ -1,0 +1,419 @@
+---
+import { profile } from '../data/profile';
+
+interface Props {
+  avatar: string | null;
+}
+
+const { avatar } = Astro.props;
+const email = profile.email.trim();
+const firstName = profile.name.split(' ')[0];
+---
+
+<section id="contact" class="contact" aria-labelledby="contact-title">
+  <p class="label mono">Get in touch</p>
+  <div class="content">
+    <h2 id="contact-title">Contact me</h2>
+    <div class="panel">
+      <p class="lead">{email ? 'Your message comes straight to me' : 'You can reach me on these two'}</p>
+      <div class="chat">
+        {avatar && <img src={avatar} alt="" width="80" height="80" />}
+        <div>
+          <p class="name">{firstName}</p>
+          <p class="bubble">Hi! Got an idea or a project in mind?</p>
+          <p class="bubble">Let's talk about it.</p>
+        </div>
+      </div>
+      {
+        email ? (
+          <>
+          <form action={`mailto:${email}`} method="post" enctype="text/plain" data-email={email}>
+            <label>
+              <span>Your name</span>
+              <input name="name" autocomplete="name" required />
+            </label>
+            <label>
+              <span>Your email</span>
+              <input name="email" type="email" autocomplete="email" spellcheck="false" required />
+            </label>
+            <label class="wide">
+              <span>Your message</span>
+              <textarea name="message" rows="5" required data-lenis-prevent />
+            </label>
+            <label class="consent wide">
+              <input type="checkbox" name="consent" required />
+              <span>I agree to my details being used to reply to my message.</span>
+            </label>
+            <p class="status wide" role="status" />
+            <button class="submit mono" type="submit">
+              Open in email app <span aria-hidden="true">→</span>
+            </button>
+          </form>
+          <div class="direct">
+            <p>
+              Or write to <a href={`mailto:${email}`}>{email}</a>
+            </p>
+            <ul class="mono">
+              {profile.links.map((link) => (
+                <li>
+                  <a href={link.href} target="_blank" rel="noopener noreferrer">
+                    {link.label} <span aria-hidden="true">↗</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+          </>
+        ) : (
+          <ul class="fallback">
+            {profile.links.map((link) => (
+              <li>
+                <a class="submit mono" href={link.href} target="_blank" rel="noopener noreferrer">
+                  {link.label} <span aria-hidden="true">→</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+    </div>
+  </div>
+</section>
+
+<script>
+  import { buildMailto } from '../lib/mailto';
+
+  const form = document.querySelector<HTMLFormElement>('.contact form');
+  // A field that fails validation says so with a shake. `invalid` does not bubble, hence the capture.
+  form?.addEventListener(
+    'invalid',
+    (event) => {
+      const label = (event.target as HTMLElement).closest('label')!;
+      label.classList.add('shake');
+      label.addEventListener('animationend', () => label.classList.remove('shake'), { once: true });
+    },
+    true,
+  );
+  form?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const url = buildMailto(form.dataset.email!, {
+      name: String(data.get('name')),
+      from: String(data.get('email')),
+      message: String(data.get('message')),
+    });
+    if (!url) return;
+    form.classList.remove('sent');
+    // Forces a restyle so a second submit animates again.
+    void form.offsetWidth;
+    form.classList.add('sent');
+    location.href = url;
+    form.querySelector('.status')!.textContent = `Opening your email app. If nothing happens, write to ${form.dataset.email} instead.`;
+  });
+</script>
+
+<style>
+  .contact {
+    --focus: #fff;
+    --head: 15rem;
+    --foot: 8rem;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: 52% minmax(0, 1fr);
+    align-content: start;
+    min-height: 100svh;
+    background: var(--taupe-deep);
+    color: #fff;
+  }
+  /* The ink half, cut in stair steps, with a faint dot matrix. */
+  .contact::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(rgb(255 255 255 / 0.13) 1px, transparent 1.5px) 0 0 / 1.25rem 1.25rem, var(--ink);
+    clip-path: polygon(
+      0 0, 72% 0, 72% var(--head), 52% var(--head), 52% calc(100% - var(--foot)),
+      31% calc(100% - var(--foot)), 31% 100%, 0 100%
+    );
+  }
+  .label {
+    margin: 0;
+    padding: calc(var(--header) + 1rem) var(--edge) 0;
+    color: #cfccc4;
+  }
+  .content {
+    min-width: 0;
+    padding-bottom: var(--foot);
+  }
+  h2 {
+    display: flex;
+    align-items: flex-end;
+    height: var(--head);
+    margin: 0;
+    padding-bottom: 3rem;
+    color: #fff;
+  }
+  .panel {
+    padding: 3rem var(--edge) 0 clamp(1.5rem, 4vw, 4rem);
+  }
+  .lead {
+    max-width: 14em;
+    margin: 0 0 2rem;
+    font-size: clamp(1.75rem, 2.8vw, 3rem);
+    font-weight: 500;
+    line-height: 1.06;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .chat {
+    display: flex;
+    gap: 1.25rem;
+    margin-bottom: 3rem;
+  }
+  .chat img {
+    flex: none;
+  }
+  .chat p {
+    margin: 0 0 0.375rem;
+  }
+  .name {
+    font-size: 1.375rem;
+  }
+  .bubble {
+    width: fit-content;
+    padding: 0.875rem 1.25rem;
+    background: var(--stone);
+    color: var(--ink);
+  }
+  form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .wide {
+    grid-column: 1 / -1;
+  }
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+  input:not([type='checkbox']),
+  textarea {
+    --focus: #524f48;
+    width: 100%;
+    padding: 0.875rem 1.25rem;
+    border: 0;
+    border-radius: 0;
+    background: var(--stone);
+    color: var(--ink);
+    font: 400 1rem/1.4 var(--sans);
+  }
+  textarea {
+    resize: vertical;
+  }
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 0;
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+  /* An orange rule draws under the field being filled in. */
+  label:not(.consent) {
+    position: relative;
+  }
+  label:not(.consent)::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    pointer-events: none;
+  }
+  label:not(.consent):focus-within::after {
+    transform: none;
+  }
+  textarea {
+    display: block;
+  }
+  input:user-invalid,
+  textarea:user-invalid {
+    box-shadow: inset 0 -3px 0 #a33a12;
+  }
+  .consent {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+  }
+  .consent input {
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
+    appearance: none;
+    display: grid;
+    place-items: center;
+    background: var(--stone);
+  }
+  .consent input::after {
+    content: '';
+    width: 0.4rem;
+    height: 0.75rem;
+    margin-top: -0.15rem;
+    border: solid #1f1d1a;
+    border-width: 0 3px 3px 0;
+    transform: rotate(45deg) scale(0);
+  }
+  .consent input:checked {
+    background: var(--accent);
+  }
+  .consent input:checked::after {
+    transform: rotate(45deg);
+  }
+  .consent input:user-invalid {
+    box-shadow: inset 0 -3px 0 #a33a12;
+  }
+  /* Windows high contrast draws its own control better than we can. */
+  @media (forced-colors: active) {
+    .consent input {
+      appearance: auto;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    label:not(.consent)::after {
+      transition: transform var(--dur-base) var(--ease-out);
+    }
+    label > span {
+      transition: transform var(--dur-base) var(--ease-spring);
+    }
+    label:not(.consent):focus-within > span {
+      transform: translateX(0.375rem);
+    }
+    .consent input::after {
+      transition: transform var(--dur-base) var(--ease-spring);
+    }
+    .status:not(:empty) {
+      animation: rise var(--dur-slow) var(--ease-out);
+    }
+    label.shake {
+      animation: shake var(--dur-base) var(--ease-in-out);
+    }
+    form.sent .submit span {
+      animation: send var(--dur-xl) var(--ease-in-out);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem);
+    }
+  }
+  @keyframes shake {
+    25% {
+      transform: translateX(-0.5rem);
+    }
+    75% {
+      transform: translateX(0.375rem);
+    }
+  }
+  @keyframes send {
+    45% {
+      opacity: 0;
+      transform: translateX(2rem);
+    }
+    55% {
+      opacity: 0;
+      transform: translateX(-2rem);
+    }
+  }
+  .status {
+    min-height: 1.4em;
+    margin: 0;
+  }
+  .submit {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    min-height: 3.5rem;
+    padding: 0 1.5rem;
+    border: 0;
+    background: var(--ink);
+    color: #fff;
+  }
+  .submit:hover {
+    background: #35332f;
+  }
+  form .submit {
+    grid-column: 2;
+  }
+  .direct {
+    margin-top: 2rem;
+    overflow-wrap: anywhere;
+  }
+  .direct p {
+    margin: 0 0 0.5rem;
+  }
+  .direct a {
+    display: inline-block;
+    padding: 0.25rem 0;
+  }
+  .direct p a {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+  .direct ul {
+    display: flex;
+    gap: 1.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fallback {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (max-width: 56rem) {
+    .contact {
+      --head: 9rem;
+      --foot: 5rem;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .contact::before {
+      clip-path: polygon(
+        0 0, 100% 0, 100% calc(var(--head) + var(--header)), 70% calc(var(--head) + var(--header)),
+        70% calc(var(--head) + var(--header) + 2rem), 0 calc(var(--head) + var(--header) + 2rem)
+      );
+    }
+    h2 {
+      padding: 0 var(--edge) 2rem;
+    }
+    .label {
+      position: absolute;
+      top: 0;
+    }
+    .content {
+      padding-top: var(--header);
+    }
+    .panel {
+      padding: 4rem var(--edge) 0;
+    }
+    form,
+    .fallback {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    form .submit {
+      grid-column: 1;
+    }
+  }
+</style>

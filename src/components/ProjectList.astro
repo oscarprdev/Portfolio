@@ -1,5 +1,6 @@
 ---
-import type { ProjectVersion } from '../lib/github';
+import ProjectMedia from './ProjectMedia.astro';
+import type { ProjectVersion } from '../lib/versions';
 
 interface Props {
   projects: ProjectVersion[];
@@ -9,109 +10,387 @@ const { projects } = Astro.props;
 const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 ---
 
-<section class="projects" aria-labelledby="projects-title">
-  <h2 id="projects-title">Projects</h2>
+<section id="projects" class="projects" aria-labelledby="projects-title">
+  <div class="heading">
+    <p class="mono">All projects</p>
+    <h2 id="projects-title">The tools I wish I had, built one project at a time</h2>
+  </div>
   <ul>
     {
-      projects.map((project) => (
-        <li>
-          <a class="name" href={project.repoUrl} target="_blank" rel="noopener noreferrer">
+      projects.map((project, index) => (
+        <li class="mono">
+          <span class="fill" aria-hidden="true" />
+          <a class="name" href={project.url} target="_blank" rel="noopener noreferrer">
             {project.name}
           </a>
-          <a class="version" href={project.versionUrl} target="_blank" rel="noopener noreferrer">
-            <time datetime={project.updatedAt}>{dateFormat.format(new Date(project.updatedAt))}</time>
-            <span class="sr-only">, open {project.deployment ? 'deployment' : 'latest commit'}</span>
-          </a>
           <p class="description">{project.description}</p>
+          <a
+            class="repo"
+            href={project.repoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`GitHub repo of ${project.name}`}
+          >
+            GitHub <span aria-hidden="true">↗</span>
+          </a>
+          <a class="version" href={project.versionUrl} target="_blank" rel="noopener noreferrer">
+            {project.updatedAt ? (
+              <time datetime={project.updatedAt}>{dateFormat.format(new Date(project.updatedAt))}</time>
+            ) : (
+              <span>Latest</span>
+            )}
+            <span class="sr-only">, open {project.deployment ? 'deployment' : 'latest commit'} of {project.name}</span>
+          </a>
+          <span class="preview" aria-hidden="true">
+            <span class="tilt">
+              <span class="window">
+                <span class="shot">
+                  <ProjectMedia repo={project.repo} name={project.name} tone={index} sizes="17rem" />
+                </span>
+              </span>
+            </span>
+          </span>
         </li>
       ))
     }
   </ul>
 </section>
 
+<script>
+  import { gsap } from 'gsap';
+  import { bentRect, damp, springStep, velocityBend, velocityTilt } from '../lib/feel';
+  import { previewPosition } from '../lib/motion';
+  import { duration, ease } from '../lib/tokens';
+
+  const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+  const fine = matchMedia('(hover: hover) and (pointer: fine)');
+  const list = document.querySelector<HTMLElement>('.projects ul')!;
+
+  // One body shared by every card, so the outgoing and incoming ones travel together.
+  let x = { value: 0, velocity: 0 };
+  let y = { value: 0, velocity: 0 };
+  const target = { x: 0, y: 0 };
+  const lean = { rotate: 0, skew: 0 };
+  const bend = { x: 0, y: 0 };
+  // Every card has the same size, read when the pointer moves rather than on each frame.
+  const size = { width: 0, height: 0 };
+  /** How far the picture window reaches past the card, so a bowed edge has something to show. */
+  const OVERSCAN = 24;
+  const shown = new Set<HTMLElement>();
+  let active: HTMLElement | undefined;
+  let running = false;
+  let stack = 0;
+
+  const draw = () => {
+    const outline = bentRect(size, bend, OVERSCAN);
+    for (const card of shown) {
+      card.querySelector<HTMLElement>('.window')!.style.clipPath = outline;
+      gsap.set(card, { x: x.value, y: y.value });
+      card.querySelector<HTMLElement>('.tilt')!.style.transform =
+        `rotate(${lean.rotate.toFixed(2)}deg) skewX(${lean.skew.toFixed(2)}deg)`;
+    }
+  };
+  const tick = (_time: number, delta: number) => {
+    const dt = delta / 1000;
+    x = springStep(x, target.x, dt);
+    y = springStep(y, target.y, dt);
+    const tilt = velocityTilt(x.velocity);
+    lean.rotate = damp(lean.rotate, tilt.rotate, 14, dt);
+    lean.skew = damp(lean.skew, tilt.skew, 14, dt);
+    bend.x = damp(bend.x, velocityBend(x.velocity), 14, dt);
+    bend.y = damp(bend.y, velocityBend(y.velocity), 14, dt);
+    const still =
+      Math.abs(target.x - x.value) < 0.3 &&
+      Math.abs(target.y - y.value) < 0.3 &&
+      Math.abs(x.velocity) + Math.abs(y.velocity) < 4 &&
+      Math.abs(lean.rotate) < 0.05 &&
+      Math.abs(bend.x) + Math.abs(bend.y) < 0.2;
+    // Ends on a perfectly flat rectangle.
+    if (still) lean.rotate = lean.skew = bend.x = bend.y = 0;
+    draw();
+    if (still || !shown.size || document.hidden) stop();
+  };
+  const start = () => {
+    if (running) return;
+    running = true;
+    gsap.ticker.add(tick);
+  };
+  const stop = () => {
+    running = false;
+    gsap.ticker.remove(tick);
+  };
+
+  const move = (card: HTMLElement, left: number, top: number, jump: boolean) => {
+    size.width = card.offsetWidth;
+    size.height = card.offsetHeight;
+    Object.assign(
+      target,
+      previewPosition(
+        left,
+        top,
+        size,
+        { width: document.documentElement.clientWidth, height: innerHeight },
+      ),
+    );
+    if (jump) {
+      // Appears in place instead of flying there from its last position.
+      x = { value: target.x, velocity: 0 };
+      y = { value: target.y, velocity: 0 };
+      lean.rotate = lean.skew = bend.x = bend.y = 0;
+      draw();
+    } else start();
+  };
+
+  const parts = (card: HTMLElement) => ({
+    window: card.querySelector('.window'),
+    shot: card.querySelector('.shot'),
+  });
+
+  const hide = () => {
+    const card = active;
+    if (!card) return;
+    active = undefined;
+    const { window: frame, shot } = parts(card);
+    const out = { duration: duration.base, ease: ease.in, overwrite: 'auto' as const };
+    // The window leaves upwards while the picture stays put: a wipe made of transforms.
+    gsap.to(frame, { yPercent: -101, ...out });
+    gsap.to(shot, { yPercent: 101, ...out });
+    gsap.to(card, {
+      autoAlpha: 0,
+      scale: 0.8,
+      rotation: 6,
+      ...out,
+      onComplete: () => {
+        shown.delete(card);
+        gsap.set(card, { display: 'none' });
+      },
+    });
+  };
+
+  const show = (card: HTMLElement, left: number, top: number) => {
+    if (!motion.matches) return;
+    const first = shown.size === 0;
+    if (card !== active) hide();
+    const entering = card !== active;
+    active = card;
+    shown.add(card);
+    gsap.set(card, { display: 'block', zIndex: 20 + (stack = (stack + 1) % 9) });
+    move(card, left, top, first);
+    if (!entering) return;
+    const { window: frame, shot } = parts(card);
+    const into = { duration: duration.slow, ease: ease.out, overwrite: 'auto' as const };
+    gsap.fromTo(card, { autoAlpha: 0, scale: 0.7, rotation: -8 }, { autoAlpha: 1, scale: 1, rotation: 0, ...into, ease: ease.spring });
+    gsap.fromTo(frame, { yPercent: 101 }, { yPercent: 0, ...into });
+    gsap.fromTo(shot, { yPercent: -101, scale: 1.4 }, { yPercent: 0, scale: 1, ...into });
+  };
+
+  // Keyboard focus has no cursor, so the card sits over the middle of the row.
+  const showAtRow = (row: HTMLElement) => {
+    const { left, top, width, height } = row.getBoundingClientRect();
+    const card = row.querySelector<HTMLElement>('.preview')!;
+    show(card, left + width * 0.62, top + height / 2);
+    move(card, left + width * 0.62, top + height / 2, true);
+  };
+  let focused: HTMLElement | undefined;
+
+  // The hover fill rises from whichever side the pointer came in, and leaves the way it went.
+  const aim = (row: HTMLElement, clientY: number) => {
+    const { top, height } = row.getBoundingClientRect();
+    row.querySelector<HTMLElement>('.fill')!.style.transformOrigin = clientY < top + height / 2 ? 'top' : 'bottom';
+  };
+
+  for (const row of list.querySelectorAll<HTMLElement>('li')) {
+    const card = row.querySelector<HTMLElement>('.preview')!;
+    row.addEventListener('pointerenter', (event) => {
+      aim(row, event.clientY);
+      if (fine.matches) show(card, event.clientX, event.clientY);
+    });
+    row.addEventListener('pointerleave', (event) => aim(row, event.clientY));
+    row.addEventListener('focusin', (event) => {
+      if (!(event.target as Element).matches(':focus-visible')) return;
+      focused = row;
+      showAtRow(row);
+    });
+    row.addEventListener('focusout', (event) => {
+      if (row.contains(event.relatedTarget as Node | null)) return;
+      focused = undefined;
+      hide();
+    });
+  }
+  list.addEventListener('pointermove', (event) => {
+    if (active && fine.matches) move(active, event.clientX, event.clientY, false);
+  });
+  list.addEventListener('pointerleave', hide);
+  // Focusing scrolls the row into view after the card was placed.
+  addEventListener('scroll', () => focused && showAtRow(focused), { passive: true });
+</script>
+
 <style>
   .projects {
-    margin-top: clamp(4rem, 12vh, 8rem);
+    padding-top: clamp(6rem, 14vw, 13rem);
+  }
+  .heading {
+    display: grid;
+    grid-template-columns: 53% minmax(0, 1fr);
+    align-items: start;
+    margin-bottom: clamp(3rem, 6vw, 6rem);
+    padding: 0 var(--edge);
+  }
+  .heading p {
+    margin: 0.5rem 0 0;
+    color: var(--muted-text);
   }
   h2 {
-    margin: 0 0 0.75rem;
-    color: var(--muted);
-    font-size: 0.9375rem;
-    font-weight: 500;
+    max-width: 15em;
   }
   ul {
-    list-style: none;
-    margin: 0 -0.75rem;
+    margin: 0;
     padding: 0;
+    list-style: none;
   }
   li {
     position: relative;
     display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0.125rem 1rem;
-    align-items: baseline;
-    padding: 0.875rem 0.75rem;
-    border-radius: 0.5rem;
+    grid-template-columns: minmax(0, 17fr) minmax(0, 55fr) minmax(0, 13fr) auto;
+    align-items: center;
+    column-gap: 1rem;
+    min-height: 3.25rem;
+    padding: 0.625rem var(--edge);
+    color: var(--muted-text);
   }
-  /* Stretches the repo link over the whole row, so the hover matches what is clickable. */
+  /* Hairlines are inset from the edges, while the hover fill runs the full width. */
+  li::before,
+  li:last-child::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: var(--edge);
+    right: var(--edge);
+    height: 1px;
+    background: #cfccc4;
+  }
+  li:last-child::after {
+    top: auto;
+    bottom: 0;
+  }
+  li {
+    isolation: isolate;
+  }
+  li:hover,
+  li:focus-within {
+    /* Each row isolates, so the one showing its card has to paint above its neighbours. */
+    z-index: 1;
+    --focus: #fff;
+    color: #fff;
+  }
+  .fill {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--taupe-deep);
+    transform: scaleY(0);
+    transform-origin: bottom;
+  }
+  li:hover .fill,
+  li:focus-within .fill {
+    transform: none;
+  }
+  p {
+    margin: 0;
+  }
+  /* Stretches the product link over the whole row, so the fill matches what is clickable. */
   .name::after {
     content: '';
     position: absolute;
     inset: 0;
-    border-radius: inherit;
   }
   .name:focus-visible {
     outline: none;
   }
-  li:has(.name:focus-visible) {
-    outline: 2px solid var(--accent);
+  .name:focus-visible::after {
+    outline: 2px solid var(--focus);
+    outline-offset: -4px;
   }
-  .description {
-    grid-column: 1 / -1;
-    margin: 0;
-    color: var(--muted);
-  }
+  .repo,
   .version {
     position: relative;
     z-index: 1;
-    color: var(--muted);
+    justify-self: start;
+    padding: 0.375rem 0;
+  }
+  .version {
+    justify-self: end;
     font-variant-numeric: tabular-nums;
   }
-  li:hover .name {
-    color: var(--accent);
+  .repo:hover,
+  .version:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
   }
-  li:hover .description,
-  li:hover .version {
-    color: var(--muted-dark);
+  /* Shown, moved and clipped by the script. */
+  .preview {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 20;
+    width: 17rem;
+    height: 21rem;
+    pointer-events: none;
+    text-transform: none;
   }
-  li .version:hover,
-  li .version:focus-visible {
-    color: var(--accent);
+  .tilt,
+  .shot {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
-  .sr-only {
+  /* On the parent of the clipped window, so the shadow follows the bowed outline. */
+  .tilt {
+    position: relative;
+    filter: drop-shadow(0 1rem 1.5rem rgb(35 33 29 / 0.25));
+  }
+  /* Overscans the card by OVERSCAN; the script's clip path draws the visible outline. */
+  .window {
+    display: block;
     position: absolute;
-    width: 1px;
-    height: 1px;
+    inset: -24px;
     overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  }
+  /* Keeps the placeholder title clear of the edge the clip path cuts. */
+  .window :global(.label) {
+    top: calc(24px + 7cqw);
+    left: calc(24px + 7cqw);
+    right: calc(24px + 7cqw);
   }
   @media (prefers-reduced-motion: no-preference) {
     li {
-      transition: background-color 0.15s ease;
+      transition: color var(--dur-base);
     }
-    .description,
-    .version {
-      transition: color 0.15s ease;
+    .fill,
+    .description {
+      transition: transform var(--dur-base) var(--ease-out);
+    }
+    li:hover .description,
+    li:focus-within .description {
+      transform: translateX(0.5rem);
     }
   }
-  @media (max-width: 30rem) {
+  @media (max-width: 56rem) {
+    .heading {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+    }
     li {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: 'name repo' 'description description' 'version version';
+      row-gap: 0.25rem;
+      padding-block: 1rem;
     }
-    .version {
-      order: 3;
-      font-size: 0.875rem;
-    }
+    .name { grid-area: name; color: var(--ink); }
+    li:hover .name, li:focus-within .name { color: inherit; }
+    .description { grid-area: description; }
+    .repo { grid-area: repo; }
+    .version { grid-area: version; justify-self: start; }
   }
 </style>

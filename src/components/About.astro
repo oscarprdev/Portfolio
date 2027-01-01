@@ -1,0 +1,312 @@
+---
+import { profile } from '../data/profile';
+import { asciiPortrait, type Crop } from '../lib/portrait';
+import { splitSentences } from '../lib/text';
+
+interface Props {
+  projectCount: number;
+  avatar: string | null;
+}
+
+const { projectCount, avatar } = Astro.props;
+
+// Columns and rows follow each card's shape: a glyph cell is 0.6em wide and 0.9em tall.
+const panels: { crop: Crop; columns: number; rows: number; size: string }[] = [
+  { crop: { left: 0.27, top: 0, width: 0.473, height: 1 }, columns: 72, rows: 63, size: 'medium' },
+  { crop: { left: 0.355, top: 0.03, width: 0.31, height: 0.735 }, columns: 72, rows: 68, size: 'tall' },
+  { crop: { left: 0.34, top: 0.03, width: 0.34, height: 0.662 }, columns: 72, rows: 52, size: 'short' },
+];
+const portraits = await Promise.all(
+  panels.map(async (panel) => ({ ...panel, art: await asciiPortrait(panel.crop, panel.columns, panel.rows) })),
+);
+const statements = splitSentences(profile.bio);
+const cards = portraits.flatMap((portrait, index) => [
+  { portrait, statement: undefined },
+  { portrait: undefined, statement: statements[index] },
+]);
+const initials = profile.name.split(' ').map((word) => word[0]).join('');
+---
+
+<section id="about" class="about" aria-labelledby="about-title">
+  <div class="heading">
+    <p class="mono">About</p>
+    <h2 id="about-title">About me</h2>
+    <button class="pause mono" type="button" aria-pressed="false" aria-controls="about-track" hidden>Pause motion</button>
+  </div>
+  <div id="about-track" class="track" tabindex="0" role="group" aria-label="About me cards">
+    <div class="rail">
+      <div class="group">
+      {
+        cards.map(({ portrait, statement }, index) =>
+          portrait ? (
+            <div class={`card portrait ${portrait.size}`}>
+              {portrait.art ? (
+                <pre
+                  style={`--columns:${portrait.columns}`}
+                  role={index === 0 ? 'img' : undefined}
+                  aria-label={index === 0 ? `ASCII art portrait of ${profile.name}` : undefined}
+                  aria-hidden={index === 0 ? undefined : 'true'}>{portrait.art}</pre>
+              ) : (
+                <span class="initials" aria-hidden="true">{initials}</span>
+              )}
+            </div>
+          ) : (
+            statement && (
+              <div class={`card text ${index % 4 === 1 ? 'tall' : 'medium'}`}>
+                <p>{statement}</p>
+                <div class="byline">
+                  {avatar && <img src={avatar} alt="" width="64" height="64" />}
+                  <span class="mono">{profile.name}</span>
+                </div>
+              </div>
+            )
+          ),
+        )
+      }
+      <div class="card links medium">
+        <p>{projectCount} projects, each with its code on GitHub.</p>
+        <ul class="mono">
+          {profile.links.map((link) => <li><a href={link.href} target="_blank" rel="noopener noreferrer">{link.label} <span aria-hidden="true">↗</span></a></li>)}
+        </ul>
+      </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { gsap } from 'gsap';
+  import { marqueeLayout, progressForOffset } from '../lib/marquee';
+
+  /** Pixels per second. */
+  const SPEED = 40;
+
+  const about = document.querySelector<HTMLElement>('.about')!;
+  const track = about.querySelector<HTMLElement>('.track')!;
+  const rail = track.querySelector<HTMLElement>('.rail')!;
+  const group = rail.querySelector<HTMLElement>('.group')!;
+  const pause = about.querySelector<HTMLButtonElement>('.pause')!;
+
+  // Without this the row stays as rendered: a single group, scrolled by hand.
+  if (document.documentElement.classList.contains('motion')) {
+    let tween: gsap.core.Tween | undefined;
+    let period = 0;
+    let stopped = false;
+    let hovered = false;
+    let focused = false;
+    let visible = true;
+
+    const sync = (ease = 0.4) => {
+      if (!tween) return;
+      tween.paused(!visible);
+      gsap.to(tween, { timeScale: stopped || hovered || focused ? 0 : 1, duration: focused ? 0 : ease, overwrite: true });
+    };
+
+    // A copy is only there to fill the loop: still clickable, but not reachable twice.
+    const copy = () => {
+      const clone = group.cloneNode(true) as HTMLElement;
+      clone.setAttribute('aria-hidden', 'true');
+      clone.querySelectorAll('a').forEach((link) => {
+        link.tabIndex = -1;
+        link.addEventListener('mousedown', (event) => event.preventDefault());
+      });
+      return clone;
+    };
+
+    const build = () => {
+      const layout = marqueeLayout(group.offsetWidth, track.clientWidth, SPEED);
+      if (!layout.duration) return;
+      const progress = tween?.progress() ?? 0;
+      tween?.kill();
+      period = group.offsetWidth;
+      while (rail.children.length > layout.copies) rail.lastElementChild!.remove();
+      while (rail.children.length < layout.copies) rail.append(copy());
+      tween = gsap.fromTo(rail, { x: 0 }, { x: -period, duration: layout.duration, ease: 'none', repeat: -1 });
+      tween.progress(progress).timeScale(stopped || hovered || focused ? 0 : 1);
+      tween.paused(!visible);
+    };
+
+    track.classList.add('running');
+    track.removeAttribute('tabindex');
+    pause.hidden = false;
+    new ResizeObserver(build).observe(track);
+    new ResizeObserver(build).observe(group);
+    new IntersectionObserver(([entry]) => {
+      visible = entry!.isIntersecting;
+      sync(0);
+    }).observe(track);
+
+    pause.addEventListener('click', () => {
+      stopped = !stopped;
+      pause.setAttribute('aria-pressed', String(stopped));
+      sync();
+    });
+    // Touch has no hover: a tap would leave the row stuck, and the button covers it.
+    track.addEventListener('pointerenter', (event) => {
+      hovered = event.pointerType === 'mouse';
+      sync();
+    });
+    track.addEventListener('pointerleave', () => {
+      hovered = false;
+      sync();
+    });
+    track.addEventListener('focusin', (event) => {
+      const target = event.target as HTMLElement;
+      if (!target.matches(':focus-visible')) return;
+      focused = true;
+      sync(0);
+      const card = target.closest<HTMLElement>('.card');
+      const edge = parseFloat(getComputedStyle(pause.parentElement!).paddingLeft);
+      if (card) tween?.progress(progressForOffset(card.offsetLeft - edge, period));
+    });
+    track.addEventListener('focusout', () => {
+      focused = false;
+      sync();
+    });
+  }
+</script>
+
+<style>
+  .about {
+    padding: clamp(6rem, 13vw, 12rem) 0 clamp(5rem, 10vw, 10rem);
+  }
+  .heading {
+    display: grid;
+    grid-template-columns: 53% minmax(0, 1fr) auto;
+    align-items: start;
+    margin-bottom: clamp(2.5rem, 5vw, 5rem);
+    padding: 0 var(--edge);
+  }
+  .heading p {
+    margin: 0.5rem 0 0;
+    color: var(--muted-text);
+  }
+  .pause:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border: 0;
+    background: var(--stone);
+    color: var(--ink);
+  }
+  .pause[aria-pressed='true'] {
+    background: var(--ink);
+    color: #fff;
+  }
+  .track {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding: 4px var(--edge) 1rem;
+    scroll-padding-inline: var(--edge);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+  }
+  .track:focus-visible {
+    outline-offset: -2px;
+  }
+  /* Set by the script: clipped, not scrollable, so focus cannot shift the loop underneath. */
+  .track.running {
+    overflow: clip;
+    padding-inline: 0;
+    scroll-snap-type: none;
+  }
+  .rail {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    width: max-content;
+  }
+  .running .rail {
+    will-change: transform;
+  }
+  /* The trailing space belongs to the group, so one group is exactly one period of the loop. */
+  .group {
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding-right: 0.75rem;
+  }
+  .card {
+    flex: none;
+    width: min(21rem, 82vw);
+    scroll-snap-align: start;
+    background: var(--stone);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pause {
+      transition:
+        scale var(--dur-fast) var(--ease-out),
+        background-color var(--dur-base),
+        color var(--dur-base);
+    }
+  }
+  .short { height: 23rem; }
+  .medium { height: 25rem; }
+  .tall { height: 28rem; }
+  .portrait {
+    container-type: inline-size;
+    overflow: hidden;
+  }
+  pre {
+    margin: 0;
+    color: var(--ink);
+    /* One glyph is 0.6em wide, so the columns always span the card exactly. */
+    font: 400 calc(100cqw / var(--columns) / 0.6) / 0.9 var(--mono);
+    user-select: none;
+  }
+  .initials {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    font-size: 6rem;
+    letter-spacing: -0.05em;
+  }
+  .text,
+  .links {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 2rem;
+  }
+  .card p {
+    margin: 0;
+    font-size: 1.5rem;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    text-wrap: pretty;
+  }
+  .byline {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .links {
+    --focus: #fff;
+    background: var(--ink);
+    color: #fff;
+  }
+  .links ul {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .links a {
+    display: block;
+    width: fit-content;
+    padding: 0.5rem 0;
+  }
+  @media (max-width: 56rem) {
+    .heading {
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: 0.75rem;
+    }
+    .heading p {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

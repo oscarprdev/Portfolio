@@ -1,11 +1,22 @@
 ---
-import '@fontsource-variable/inter-tight';
+import '@fontsource-variable/schibsted-grotesk';
+import '@fontsource/ibm-plex-mono/latin-400.css';
+import 'lenis/dist/lenis.css';
+import '../styles/global.css';
+import About from '../components/About.astro';
+import Contact from '../components/Contact.astro';
+import Curtain from '../components/Curtain.astro';
+import Gallery from '../components/Gallery.astro';
+import Header from '../components/Header.astro';
 import Hero from '../components/Hero.astro';
+import Preloader from '../components/Preloader.astro';
 import ProjectList from '../components/ProjectList.astro';
 import { profile } from '../data/profile';
 import { getProjectVersions } from '../lib/github';
+import { avatar } from '../lib/portrait';
 
 const projects = await getProjectVersions();
+const face = await avatar({ left: 0.375, top: 0.12, width: 0.27, height: 0.48 }, 160);
 const title = `${profile.name} · Software Engineer`;
 const description = 'Fullstack developer building software and developer tools with AI. Projects, with their latest deployed version.';
 ---
@@ -20,59 +31,40 @@ const description = 'Fullstack developer building software and developer tools w
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
-    <meta name="theme-color" content="#080808" />
+    <meta name="theme-color" content="#ffffff" />
     <link rel="canonical" href={Astro.site} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+        document.documentElement.classList.add('motion');
+        // Decided before the first paint, so the page never flashes under the preloader.
+        if (!location.hash || location.hash === '#top') document.documentElement.classList.add('intro');
+      }
+    </script>
   </head>
-  <body>
+  <body id="top">
+    <a class="skip mono" href="#work">Skip to work</a>
+    <Preloader />
+    <Header />
     <main>
-      <Hero />
+      <div class="intro">
+        <Hero projects={projects} />
+        <Curtain />
+      </div>
+      <Gallery projects={projects} />
       <ProjectList projects={projects} />
+      <About projectCount={projects.length} avatar={face} />
+      <Contact avatar={face} />
     </main>
+    <script>
+      import { pointerPhysics } from '../lib/pointer';
+      import { revealOnScroll } from '../lib/reveal';
+      import '../lib/smooth';
+
+      if (document.documentElement.classList.contains('motion')) {
+        pointerPhysics();
+        revealOnScroll('.work .heading, .work .cell, .projects .heading, .about .heading, .contact h2, .contact .panel');
+      }
+    </script>
   </body>
 </html>
-
-<style is:global>
-  :root {
-    --bg: #080808;
-    --fg: #f2f2f2;
-    --muted: #8a8a8a;
-    --muted-dark: #606060;
-    --accent: #ff6536;
-  }
-  *,
-  *::before,
-  *::after {
-    box-sizing: border-box;
-  }
-  body {
-    margin: 0;
-    min-height: 100svh;
-    background: var(--bg);
-    color: var(--fg);
-    font: 500 0.9375rem/1.4 'Inter Tight Variable', Arial, sans-serif;
-    letter-spacing: -0.01em;
-    -webkit-font-smoothing: antialiased;
-  }
-  main {
-    width: min(100%, 72rem);
-    margin: 0 auto;
-    padding: clamp(2.5rem, 10vh, 6rem) clamp(1.25rem, 5vw, 4.5rem) 4rem;
-  }
-  a {
-    color: inherit;
-    text-decoration: none;
-  }
-  a:hover,
-  a:focus-visible {
-    color: var(--accent);
-  }
-  a:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 3px;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    a {
-      transition: color 0.15s ease;
-    }
-  }
-</style>

@@ -1,0 +1,76 @@
+---
+import { Image } from 'astro:assets';
+import { projectImage } from '../lib/projectImages';
+
+interface Props {
+  repo: string;
+  name: string;
+  /** Index of the placeholder tint. */
+  tone: number;
+  sizes: string;
+  eager?: boolean;
+}
+
+const { repo, name, tone, sizes, eager = false } = Astro.props;
+const image = projectImage(repo);
+---
+
+{
+  image ? (
+    <Image
+      class="media"
+      src={image}
+      alt=""
+      widths={[320, 640, 960, 1600].filter((w) => w < image.width).concat(image.width)}
+      sizes={sizes}
+      loading={eager ? 'eager' : 'lazy'}
+    />
+  ) : (
+    <span class={`media placeholder tone-${tone % 7}`} aria-hidden="true">
+      <span class="label">{name}</span>
+    </span>
+  )
+}
+
+<style>
+  .media {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .placeholder {
+    position: relative;
+    container-type: inline-size;
+    overflow: hidden;
+    background: var(--tint);
+    color: var(--on-tint);
+  }
+  /* A stair-step corner, the same motif as the transition. */
+  .placeholder::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 60%;
+    height: 45%;
+    background: currentColor;
+    opacity: 0.09;
+    clip-path: polygon(0 100%, 0 66%, 33% 66%, 33% 33%, 66% 33%, 66% 0, 100% 0, 100% 100%);
+  }
+  .label {
+    position: absolute;
+    top: 7cqw;
+    left: 7cqw;
+    right: 7cqw;
+    font: 500 clamp(0.875rem, 9cqw, 3.5rem) / 1.02 var(--sans);
+    letter-spacing: -0.035em;
+  }
+  .tone-0 { --tint: linear-gradient(160deg, #f0b068, #d8783a); --on-tint: #2f2c27; }
+  .tone-1 { --tint: #524f48; --on-tint: #fff; }
+  .tone-2 { --tint: #e0ddd6; --on-tint: #524f48; }
+  .tone-3 { --tint: #a9b0a0; --on-tint: #2f2c27; }
+  .tone-4 { --tint: #35332f; --on-tint: #f0b068; }
+  .tone-5 { --tint: #b9c4cc; --on-tint: #2f2c27; }
+  .tone-6 { --tint: #928e83; --on-tint: #1f1d1a; }
+</style>

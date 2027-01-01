@@ -3,7 +3,7 @@ export interface Project {
   repo: string;
   name: string;
   description: string;
-  /** Production deployment. The "updated" version links here. Falls back to the repo. */
+  /** Product URL. The project row and the "updated" version link here. The row falls back to the repo. */
   deployment?: string;
   /** Stays on top of the list, in the order declared here. The rest sort by last update. */
   pinned?: boolean;
@@ -23,6 +23,7 @@ export const projects: Project[] = [
     repo: 'tiny-pdf',
     name: 'Tiny PDF',
     description: 'Upload, read, convert and split PDFs on a tiny platform.',
+    deployment: 'https://tiny-pdf-production.up.railway.app',
     pinned: true,
   },
   {
@@ -47,7 +48,7 @@ export const projects: Project[] = [
     repo: 'simple-gym',
     name: 'Simple Gym',
     description: 'Plan and log gym sessions with progressive overload tracking.',
-    deployment: 'https://simple-gym.vercel.app',
+    deployment: 'https://simple-gym-alpha.vercel.app',
   },
   {
     repo: 'pi-roast-mode',

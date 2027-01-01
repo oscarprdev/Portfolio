@@ -1,0 +1,224 @@
+:root {
+  --ink: #524f48;
+  --taupe: #928e83; /* large text and decoration only: 3.3:1 on white */
+  --muted-text: #6f6b62; /* small text: 5.3:1 on white */
+  --taupe-deep: #726e64; /* fills that carry small white text: 5.1:1 */
+  --stone: #e0ddd6;
+  --accent: #e8772e;
+  --focus: var(--ink);
+  --sans: 'Schibsted Grotesk Variable', 'Helvetica Neue', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --edge: clamp(1rem, 2vw, 2rem);
+  --header: 5rem;
+  /* Mirrored in lib/tokens.ts. */
+  --dur-fast: 0.18s;
+  --dur-base: 0.36s;
+  --dur-slow: 0.6s;
+  --dur-xl: 0.9s;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Lucide glyphs; the numbers are the hotspot: arrow tip and index fingertip. */
+  --cursor-default: url('/cursors/arrow.svg') 4 4, auto;
+  --cursor-pointer: url('/cursors/hand.svg') 10 2, pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  html {
+    cursor: var(--cursor-default);
+  }
+  a[href],
+  button,
+  label.consent,
+  input[type='checkbox'],
+  .menu .scrim {
+    cursor: var(--cursor-pointer);
+  }
+  textarea,
+  input:not([type='checkbox']) {
+    cursor: text;
+  }
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  /* Keeps anchors and keyboard focus clear of the fixed header. */
+  scroll-padding-top: calc(var(--header) + 0.5rem);
+}
+/* Set by lib/smooth.ts while the preloader or the menu is up. */
+html.locked {
+  overflow: hidden;
+}
+/* The open menu shrinks the page (Header.astro): this is what surrounds the miniature. */
+html.menu-open,
+html.menu-open body {
+  background: var(--stone);
+}
+html.menu-open main {
+  background: #fff;
+}
+html.menu-open main * {
+  animation-play-state: paused !important;
+}
+/* Fixed to the viewport, which a transformed page is not. */
+html.menu-open .preview {
+  visibility: hidden !important;
+}
+/* In-page links move focus to their section, which needs no ring of its own. */
+:is(body, section)[tabindex='-1']:focus {
+  outline: none;
+}
+body {
+  margin: 0;
+  overflow-x: clip;
+  background: #fff;
+  color: var(--ink);
+  font: 400 1rem/1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+::selection {
+  background: #f0b068;
+  color: #2f2c27;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+h1,
+h2 {
+  text-wrap: balance;
+}
+h2 {
+  margin: 0;
+  color: var(--taupe);
+  font-size: clamp(2.25rem, 3.4vw, 4.25rem);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+.mono {
+  font: 400 0.8125rem/1.5 var(--mono);
+  text-transform: uppercase;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 40;
+  padding: 0.75rem 1rem;
+  background: var(--ink);
+  color: #fff;
+  transform: translateY(-200%);
+}
+.skip:focus-visible {
+  transform: none;
+}
+.intro {
+  position: relative;
+}
+html.motion .intro > .hero {
+  position: sticky;
+  top: 0;
+}
+
+/* Buttons: an orange step rises from the bottom. Dark text keeps the contrast on it. */
+.header .button,
+.submit {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.header .button::before,
+.submit::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--accent);
+  transform: scaleY(0);
+  transform-origin: bottom;
+}
+.header .button:is(:hover, :focus-visible),
+.header[data-theme] .button:is(:hover, :focus-visible),
+.submit:is(:hover, :focus-visible) {
+  color: #1f1d1a;
+}
+.header .button:is(:hover, :focus-visible)::before,
+.submit:is(:hover, :focus-visible)::before {
+  transform: none;
+}
+/* Underline that draws itself from the left. */
+.inline-nav a,
+.header .contact,
+.links a,
+.direct li a {
+  position: relative;
+}
+.inline-nav a::after,
+.header .contact::after,
+.links a::after,
+.direct li a::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0.25rem;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: right;
+}
+:is(.inline-nav a, .header .contact, .links a, .direct li a):is(:hover, :focus-visible)::after {
+  transform: none;
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* A press on anything clickable, the same everywhere. */
+  button,
+  .button,
+  .submit {
+    transition:
+      scale var(--dur-fast) var(--ease-out),
+      color var(--dur-fast);
+  }
+  button:active,
+  .button:active,
+  .submit:active {
+    scale: 0.96;
+  }
+  .header .button::before,
+  .submit::before {
+    transition: transform var(--dur-base) var(--ease-out);
+  }
+  .inline-nav a::after,
+  .header .contact::after,
+  .links a::after,
+  .direct li a::after {
+    transition: transform var(--dur-base) var(--ease-out);
+  }
+  /* Arrows lean towards where they lead. */
+  :is(.submit, .direct a, .repo) span[aria-hidden] {
+    display: inline-block;
+    transition: transform var(--dur-base) var(--ease-spring);
+  }
+  .submit:hover span[aria-hidden] {
+    transform: translateX(0.5rem);
+  }
+  :is(.direct a, .repo):hover span[aria-hidden] {
+    transform: translate(0.2rem, -0.2rem);
+  }
+}
